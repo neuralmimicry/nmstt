@@ -27,9 +27,10 @@ use symphonia::core::sample::Sample;
 use thiserror::Error;
 use tokio::net::TcpListener;
 use tokio::sync::Semaphore;
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
+mod auth;
 mod cochlea;
 mod gail;
 mod tts;
@@ -322,6 +323,38 @@ async fn main() {
         .init();
 
     let args = Args::parse();
+
+    let addr: SocketAddr = match args.bind.parse() {
+        Ok(addr) => addr,
+        Err(err) => {
+            error!("Invalid bind address: {err}");
+            std::process::exit(1);
+        }
+    };
+    // Decided before the model loads, so a refused start fails fast (G7).
+    let auth_policy = match auth::resolve_policy(
+        &addr,
+        env_string_any(&["NMSTT_API_TOKEN"]).as_deref(),
+        env_string_any(&["NMSTT_AUTH_MODE"]).as_deref(),
+        env_flag("NMSTT_INSECURE_ALLOW_UNAUTHENTICATED", false),
+    ) {
+        Ok(policy) => policy,
+        Err(message) => {
+            error!("{message}");
+            std::process::exit(2);
+        }
+    };
+    match auth_policy {
+        auth::AuthPolicy::OpenInsecure
+        | auth::AuthPolicy::Token {
+            enforcement: auth::Enforcement::Warn,
+            ..
+        } => {
+            warn!("{}", auth_policy.describe())
+        }
+        _ => info!("{}", auth_policy.describe()),
+    }
+
     let model_path = args.model.to_string_lossy().to_string();
     let threads = args.threads.max(1);
     let available = std::thread::available_parallelism()
@@ -425,15 +458,11 @@ async fn main() {
         .route("/gesture-plan", post(gesture_plan))
         .route("/synthesize", post(synthesize))
         .route("/voices", get(voices))
-        .with_state(Arc::new(state));
-
-    let addr: SocketAddr = match args.bind.parse() {
-        Ok(addr) => addr,
-        Err(err) => {
-            error!("Invalid bind address: {err}");
-            std::process::exit(1);
-        }
-    };
+        .with_state(Arc::new(state))
+        .layer(axum::middleware::from_fn_with_state(
+            auth::AuthState::new(auth_policy),
+            auth::require_token,
+        ));
 
     info!(
         "nmstt listening on {addr} | cpu={} workers={} threads_per_request={} max_audio_bytes={} translate={}",
@@ -452,7 +481,13 @@ async fn main() {
         }
     };
 
-    if let Err(err) = axum::serve(listener, app).await {
+    // Connect info lets warn mode log the peer of an unauthenticated call.
+    if let Err(err) = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    {
         error!("Server error: {err}");
     }
 }
