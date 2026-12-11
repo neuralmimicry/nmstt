@@ -82,6 +82,15 @@ Text-to-speech uses [Piper](https://github.com/rhasspy/piper), run as a bounded 
 
 The response contract intentionally remains Refiner-compatible so existing frontend and backend consumers do not need a second parser.
 
+### Authentication
+
+Every route except `GET /health` needs the token in `NMSTT_API_TOKEN`, sent as `X-STT-Token: <token>` or `Authorization: Bearer <token>`. Missing or wrong tokens get `401 {"error":"unauthorized"}`.
+
+- Without `NMSTT_API_TOKEN`, nmstt refuses to start on a non-loopback bind such as the container's `0.0.0.0:7079` (exit code 2). A loopback bind (`127.0.0.1:7079`, the native default) stays open.
+- `NMSTT_INSECURE_ALLOW_UNAUTHENTICATED=1` lets nmstt run open on a non-loopback bind. Use it only for local development.
+- `NMSTT_AUTH_MODE=warn` lets requests without a valid token through and logs them, at most one line per second. Use it for the rollout while clients get the token. The default is `enforce`.
+- Tokens shorter than 16 characters are refused.
+
 ## Runtime Settings
 
 Preferred settings:
@@ -171,6 +180,7 @@ REFINER_STT_SERVER_URL=http://nmstt.nmstt.svc.cluster.local:7079
 REFINER_STT_SERVER_TIMEOUT=25
 REFINER_STT_SERVER_PREPROCESS=0
 REFINER_STT_GESTURE_PREFER_SERVER=1
+REFINER_STT_SERVER_TOKEN=<NMSTT_API_TOKEN>   # sent as X-STT-Token
 ```
 
 This keeps Refiner's public API unchanged while the actual STT workload runs in the separate `nmstt` project.
