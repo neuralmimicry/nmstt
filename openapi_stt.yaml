@@ -26,6 +26,10 @@ info:
     url: https://neuralmimicry.ai
     email: support@neuralmimicry.ai
 
+security:
+  - tokenAuth: []
+  - bearerAuth: []
+
 servers:
   - url: http://localhost:7079
     description: Local STT service
@@ -46,7 +50,15 @@ components:
       type: apiKey
       in: header
       name: X-STT-Token
-      description: STT service authentication token
+      description: |
+        The token in NMSTT_API_TOKEN. Required on every route except /health
+        when the token is set; nmstt refuses to start on a non-loopback bind
+        without one (NMSTT_INSECURE_ALLOW_UNAUTHENTICATED=1 for local
+        development only).
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: The same token as X-STT-Token, sent as Authorization Bearer.
 
   schemas:
     HealthResponse:
@@ -487,8 +499,9 @@ paths:
   /health:
     get:
       summary: Health check
-      description: Returns service health status
+      description: Returns service health status. Needs no token, for readiness probes.
       tags: [Health]
+      security: []
       responses:
         '200':
           description: Service is healthy
