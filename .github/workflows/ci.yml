@@ -2,7 +2,11 @@ name: CI
 
 on:
   pull_request:
+  # Branch pushes are already tested by their pull request run. Only main,
+  # master, develop and v* tags publish packages, so run pushes for those.
   push:
+    branches: [main, master, develop]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       publish_release:
@@ -366,6 +370,12 @@ jobs:
             fi
             gh release edit "${edit_args[@]}"
             if [[ "${RELEASE_TAG}" == latest-* ]]; then
+              # --target only applies when GitHub creates the tag, so an
+              # existing rolling tag stayed on its first commit and the
+              # release's source archives were months older than its
+              # packages. Move the tag to the commit these packages come from.
+              gh api -X PATCH "repos/${GH_REPO}/git/refs/tags/${RELEASE_TAG}" \
+                -f sha="${GITHUB_SHA}" -F force=true >/dev/null
               mapfile -t existing_assets < <(gh release view "${RELEASE_TAG}" --json assets --jq '.assets[].name')
               for asset_name in "${existing_assets[@]}"; do
                 gh release delete-asset "${RELEASE_TAG}" "${asset_name}" -y || true
