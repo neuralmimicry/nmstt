@@ -26,8 +26,8 @@ The stable public path remains:
 
 1. `https://neuralmimicry.ai`
 2. `https://api.neuralmimicry.ai`
-3. `vega.neuralmimicry.ai`
-4. `spirit.neuralmimicry.ai`
+3. the edge proxy
+4. the cluster gateway
 5. internal service routing to `nmstt`
 
 Refiner calls `nmstt` on the internal network, normally at `http://nmstt.nmstt.svc.cluster.local:7079`.

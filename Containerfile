@@ -12,7 +12,7 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo ./.cargo
 COPY src ./src
-# Build with a single Cargo job so the RK1 control-plane host can publish
+# Build with a single Cargo job so a small control-plane host can publish
 # arm64 images without tripping over peak memory spikes during release builds.
 RUN cargo build --release -j 1
 

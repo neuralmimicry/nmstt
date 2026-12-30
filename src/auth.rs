@@ -247,7 +247,7 @@ mod tests {
 
     #[test]
     fn public_bind_without_token_refuses_to_start() {
-        for bind in ["0.0.0.0:7079", "[::]:7079", "192.168.1.61:7079"] {
+        for bind in ["0.0.0.0:7079", "[::]:7079", "192.0.2.61:7079"] {
             let err = resolve_policy(&addr(bind), None, None, false).unwrap_err();
             assert!(err.contains("NMSTT_API_TOKEN"), "{err}");
             let blank = resolve_policy(&addr(bind), Some("   "), None, false);
