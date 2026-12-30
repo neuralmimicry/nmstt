@@ -10,3 +10,6 @@
 .idea/
 .vscode/
 /target
+
+# Private site list of scripts/qa/check_internal_hosts.py
+/.internal-hosts
